@@ -427,7 +427,10 @@ export class Intercom extends Context.Service<
   static readonly layer = Layer.effect(this, this.make);
 }
 
-export type RunEffect = <A>(effect: Effect.Effect<A>) => Promise<A>;
+export type RunEffect = <A>(
+  effect: Effect.Effect<A>,
+  options?: { readonly signal?: AbortSignal | undefined },
+) => Promise<A>;
 
 export function createIntercomTools(
   channel: TaskChannel,
@@ -452,10 +455,10 @@ export function createIntercomTools(
         },
         { additionalProperties: false },
       ),
-      async execute(_toolCallId, params) {
+      async execute(_toolCallId, params, signal) {
         // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
         const { question } = params as { question: string };
-        const answer = await runEffect(channel.ask(question));
+        const answer = await runEffect(channel.ask(question), { signal });
         return {
           content: [
             {
@@ -484,13 +487,13 @@ export function createIntercomTools(
         },
         { additionalProperties: false },
       ),
-      async execute(_toolCallId, params) {
+      async execute(_toolCallId, params, signal) {
         // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
         const { message, level } = params as {
           message: string;
           level?: NotificationLevel;
         };
-        await runEffect(channel.notify(message, level ?? "info"));
+        await runEffect(channel.notify(message, level ?? "info"), { signal });
         return {
           content: [{ type: "text" as const, text: "Sent." }],
           details: {},

@@ -419,6 +419,7 @@ describe("intercom child tools", () => {
   type Execute = (
     id: string,
     params: ExecuteParams,
+    signal?: AbortSignal,
   ) => Promise<{
     readonly content: readonly { readonly type: string; readonly text?: string }[];
   }>;
@@ -427,7 +428,7 @@ describe("intercom child tools", () => {
     // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
     const rawTool: unknown = tool;
     const executable = rawTool as { execute: Execute };
-    return (id, params) => executable.execute(id, params);
+    return (id, params, signal) => executable.execute(id, params, signal);
   }
 
   it("waits for asks and returns immediately from notifications", async () => {
@@ -449,5 +450,45 @@ describe("intercom child tools", () => {
     expect(askResult.content[0]?.text).toBe("reply");
     expect(notify).toHaveBeenCalledWith("Update", "info");
     expect(notifyResult.content[0]?.text).toBe("Sent.");
+  });
+
+  it("interrupts a waiting ask when Pi aborts the call, freeing the seat", async () => {
+    const transitions: (AskWaiting | undefined)[] = [];
+    const controller = new AbortController();
+
+    const outcome = await runIntercom(
+      Effect.gen(function* () {
+        const intercom = yield* Intercom;
+        const channel = yield* intercom.openTask(address, {
+          onWaitingChange: (ask) => transitions.push(ask),
+        });
+        const askTool = createIntercomTools(channel).find((tool) => tool.name === "ask_parent")!;
+
+        const call = execute(askTool)("ask", { question: "First?" }, controller.signal);
+        const settled = call.then(
+          () => "resolved",
+          () => "rejected",
+        );
+        yield* Effect.yieldNow;
+        expect(transitions.map((ask) => ask?.question)).toEqual(["First?"]);
+
+        controller.abort();
+        const settlement = yield* Effect.promise(() => settled);
+
+        // A stale seat would answer the next question with the duplicate notice.
+        const next = yield* channel.ask("Second?").pipe(Effect.forkChild);
+        yield* Effect.yieldNow;
+        yield* intercom.reply(address.runId, address.taskId, "go");
+        return { settlement, next: yield* Fiber.join(next) };
+      }),
+    );
+
+    expect(outcome).toEqual({ settlement: "rejected", next: "go" });
+    expect(transitions.map((ask) => ask?.question)).toEqual([
+      "First?",
+      undefined,
+      "Second?",
+      undefined,
+    ]);
   });
 });
