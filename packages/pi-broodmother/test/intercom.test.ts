@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
-import { Clock, Context, Effect, Exit, Fiber, Layer, Scope } from "effect";
+import { Clock, Context, Effect, Exit, Fiber, Layer, Logger, Scope } from "effect";
 import { TestClock } from "effect/testing";
 import { describe, expect, it, vi } from "vitest";
 
@@ -64,6 +64,41 @@ function result(overrides: Partial<ChildRunResult> = {}): ChildRunResult {
 }
 
 describe("Intercom", () => {
+  it("logs a warning and carries on when parent delivery throws", async () => {
+    const warnings: unknown[] = [];
+    const logger = Logger.layer([
+      Logger.make(({ logLevel, message }) => {
+        if (logLevel === "Warn") {
+          warnings.push(message);
+        }
+      }),
+    ]);
+    const layer = Intercom.layer.pipe(
+      Layer.provide(
+        Layer.succeed(
+          ParentDelivery,
+          ParentDelivery.of({
+            send: () => {
+              throw new Error("parent is gone");
+            },
+            replyTimeoutMs: 5,
+          }),
+        ),
+      ),
+    );
+
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const channel = yield* (yield* Intercom).openTask(address);
+          yield* channel.notify("a finding", "info");
+        }),
+      ).pipe(Effect.provide(layer), Effect.provide(logger)),
+    );
+
+    expect(warnings).toHaveLength(1);
+  });
+
   it("makes an ask replyable before invoking parent delivery", async () => {
     let service: Intercom["Service"] | undefined;
     let reply: Promise<"delivered" | "not_waiting"> | undefined;

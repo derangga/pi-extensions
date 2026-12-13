@@ -287,7 +287,9 @@ const makeTrafficBus = Effect.fnUntraced(function* (delivery: ParentDelivery["Se
     if (handed) {
       return;
     }
-    yield* Effect.try(() => delivery.send(directText, mode)).pipe(Effect.ignore);
+    yield* Effect.try(() => delivery.send(directText, mode)).pipe(
+      Effect.ignore({ log: "Warn", message: "Could not deliver a subagent message to the parent" }),
+    );
   });
 
   const park = Effect.fn("Intercom.park")(function* (runId: string) {

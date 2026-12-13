@@ -367,8 +367,13 @@ const runAcquiredChild = Effect.fn("Lifecycle.runAcquired")(function* (
     // tryPromise rather than promise, because a rejecting abort has to land in
     // the error channel before Effect.ignore can drop it: a promise rejection
     // is a defect, which ignore (and the Effect.catch this replaces) let
-    // through. Best-effort cleanup, so any failure ends in void either way.
-    Effect.onInterrupt(() => Effect.tryPromise(() => session.abort()).pipe(Effect.ignore)),
+    // through. Best-effort cleanup: any failure is logged as a warning and
+    // then ends in void.
+    Effect.onInterrupt(() =>
+      Effect.tryPromise(() => session.abort()).pipe(
+        Effect.ignore({ log: "Warn", message: "Could not abort the child session on interrupt" }),
+      ),
+    ),
   );
 
   const terminal = yield* Effect.raceFirst(prompt, waitForStop).pipe(
@@ -458,7 +463,9 @@ export function runChildLifecycle(options: ChildRunOptions): Effect.Effect<Child
         // a defect, before it can be dropped, or a throwing dispose escapes
         // the release and takes the run's result with it.
         (acquired) =>
-          Effect.tryPromise(() => shutdownChildSession(acquired.session)).pipe(Effect.ignore),
+          Effect.tryPromise(() => shutdownChildSession(acquired.session)).pipe(
+            Effect.ignore({ log: "Warn", message: "Could not shut down the child session" }),
+          ),
       );
       return yield* runAcquiredChild(child, options);
     }),
