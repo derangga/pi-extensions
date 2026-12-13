@@ -1,6 +1,7 @@
 import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
 import { Effect, Predicate, Schema } from "effect";
 
+import { messageFor } from "./cause-message.js";
 import {
   createChildSession,
   type ChildSessionOptions,
@@ -132,10 +133,6 @@ export interface ChildRunOptions {
 class ChildRunFailed extends Schema.TaggedError<ChildRunFailed>()("ChildRunFailed", {
   message: Schema.String,
 }) {}
-
-function messageFor(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
 
 function assistantText(message: AgentSession["messages"][number]): string {
   if (message.role !== "assistant") {

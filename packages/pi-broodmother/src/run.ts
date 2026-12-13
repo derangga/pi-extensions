@@ -1,6 +1,7 @@
 import { Clock, Context, Deferred, Effect, Layer } from "effect";
 
 import { loadAgentFile, type AgentFile } from "./agent-file.js";
+import { messageFor } from "./cause-message.js";
 import { AgentFileUnreadable, type StartError, UnknownRun, UnknownTask } from "./errors.js";
 import {
   planGraph,
@@ -353,7 +354,7 @@ const readAgentFile = Effect.fn("Manager.agentFile")(function* (
     catch: (cause) =>
       new AgentFileUnreadable({
         agent,
-        message: cause instanceof Error ? cause.message : String(cause),
+        message: messageFor(cause),
       }),
   });
 });

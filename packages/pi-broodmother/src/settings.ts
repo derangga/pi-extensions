@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { Context, Effect, Layer, Option, Predicate, Ref, Result, Schema } from "effect";
 
+import { messageFor } from "./cause-message.js";
 import { SettingsReadError, SettingsWriteError } from "./errors.js";
 import { THINKING_LEVELS, type ThinkingLevel } from "./thinking.js";
 
@@ -263,8 +264,4 @@ export const settingsLayerFor = (path: string): Layer.Layer<Settings> =>
 /** A Node fs error for a path that does not exist, as opposed to one that is broken. */
 export function isMissingFile(cause: unknown): boolean {
   return Predicate.hasProperty(cause, "code") && cause.code === "ENOENT";
-}
-
-function messageFor(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
 }

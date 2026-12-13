@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { getAgentDir, parseFrontmatter } from "@earendil-works/pi-coding-agent";
 import { Option, Predicate, Schema } from "effect";
 
+import { messageFor } from "./cause-message.js";
 import type { AgentChoice } from "./resolve.js";
 import { isMissingFile } from "./settings.js";
 import { THINKING_LEVELS } from "./thinking.js";
@@ -51,7 +52,7 @@ export async function loadAgentFile(
       if (isMissingFile(cause)) {
         continue;
       }
-      const message = cause instanceof Error ? cause.message : String(cause);
+      const message = messageFor(cause);
       throw new Error(`Could not read agent file ${basename(path)}: ${message}`, { cause });
     }
     return decodeAgentFile(path, text);
@@ -74,7 +75,7 @@ function decodeAgentFile(path: string, text: string): AgentFile {
       },
     };
   } catch (cause) {
-    const message = cause instanceof Error ? cause.message : String(cause);
+    const message = messageFor(cause);
     throw new Error(`Could not read agent file ${basename(path)}: ${message}`, { cause });
   }
 }

@@ -1,6 +1,7 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Effect } from "effect";
 
+import { messageFor } from "./cause-message.js";
 import {
   ModelNotFound,
   NoModelAvailable,
@@ -68,10 +69,6 @@ export function modelKey(model: PiModel): string {
   return `${model.provider}/${model.id}`;
 }
 
-function describeCause(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
-}
-
 /** Pi's own header record: a null value means "drop this header". */
 type ProbeHeaders = Record<string, string | null>;
 
@@ -124,7 +121,7 @@ export function modelSourceFrom(
           ? (reply.errorMessage ?? "provider returned an error")
           : undefined;
       } catch (cause) {
-        return cause instanceof Error ? cause.message : String(cause);
+        return messageFor(cause);
       }
     },
   };
@@ -402,7 +399,7 @@ const probeAll = Effect.fn("Resolve.probe")(function* (
         // catch means the call itself threw, which is the same news. The cause
         // becomes its message here, and the pipe below does nothing but turn
         // that typed message back into data, so the mapping lives in one place.
-        catch: (cause): string => describeCause(cause),
+        catch: (cause): string => messageFor(cause),
       }).pipe(Effect.catch((message) => Effect.succeed(message)));
       return [modelKey(model), failure] as const;
     }),
