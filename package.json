@@ -28,7 +28,7 @@
     "@earendil-works/pi-tui": "0.87.1",
     "@oxlint/plugins": "1.81.0",
     "@types/node": "26.6.2",
-    "effect": "4.0.0-rc.112",
+    "effect": "4.2.1",
     "oxfmt": "0.70.0",
     "oxlint": "1.83.0",
     "oxlint-tsgolint": "7.0.2001",
