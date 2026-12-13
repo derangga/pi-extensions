@@ -155,11 +155,13 @@ function resolvedEntryPath(
 
 /** A manifest that declares at least one extension entry, each a non-empty relative path. */
 const decodeFffManifest = Schema.decodeUnknownOption(
-  Schema.Struct({
-    pi: Schema.Struct({
-      extensions: Schema.NonEmptyArray(Schema.NonEmptyString),
+  Schema.fromJsonString(
+    Schema.Struct({
+      pi: Schema.Struct({
+        extensions: Schema.NonEmptyArray(Schema.NonEmptyString),
+      }),
     }),
-  }),
+  ),
 );
 
 /**
@@ -176,14 +178,14 @@ function entryFromManifest(
   if (!manifestPath) {
     return undefined;
   }
-  let parsed: unknown;
+  let text: string;
   try {
-    parsed = JSON.parse(readFile(manifestPath));
+    text = readFile(manifestPath);
   } catch {
     return undefined;
   }
-  // A third-party manifest, decoded here at the boundary before anything trusts it.
-  const decoded = decodeFffManifest(parsed);
+  // A third-party manifest, parsed and decoded here at the boundary before anything trusts it.
+  const decoded = decodeFffManifest(text);
   if (Option.isNone(decoded)) {
     return undefined;
   }

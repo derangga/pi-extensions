@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
-import { Context, Effect, Layer, Option, Predicate, Ref, Schema } from "effect";
+import { Context, Effect, Layer, Option, Predicate, Ref, Result, Schema } from "effect";
 
 import { SettingsReadError, SettingsWriteError } from "./errors.js";
 import { THINKING_LEVELS, type ThinkingLevel } from "./thinking.js";
@@ -64,6 +64,9 @@ export function getSettingsPath(): string {
   return process.env[CONFIG_ENV] ?? join(getAgentDir(), "extensions", "pi-broodmother.json");
 }
 
+/** Parses the settings file text; the per-field decoders below validate the shape. */
+const decodeJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
+
 /**
  * A model id is any non-empty string here. Whether it names a model that
  * actually exists is not a question this schema can answer, and asking it twice
@@ -108,19 +111,16 @@ type JsonValue =
  * away three good settings because someone typed a concurrency of 99.
  */
 export function decodeSettings(input: unknown): LoadedSettings {
-  let raw: unknown;
+  let raw: unknown = input;
   if (typeof input === "string") {
-    try {
-      // SAFETY: JSON.parse is the boundary parser for the settings file; invalid JSON is handled as a warning, not propagated.
-      raw = JSON.parse(input) as unknown;
-    } catch (cause) {
+    const parsed = decodeJson(input);
+    if (Result.isFailure(parsed)) {
       return {
         settings: DEFAULT_SETTINGS,
-        warnings: [`settings file is not valid JSON: ${messageFor(cause)}`],
+        warnings: [`settings file is not valid JSON: ${messageFor(parsed.failure)}`],
       };
     }
-  } else {
-    raw = input;
+    raw = parsed.success;
   }
   const record = decodeRecord(raw);
   if (Option.isNone(record)) {

@@ -20,6 +20,30 @@ async function tempFile(name = "pi-broodmother.json"): Promise<string> {
 }
 
 describe("decodeSettings", () => {
+  it("decodes a JSON string and keeps per-field fallback", () => {
+    const { settings, warnings } = decodeSettings('{"model":"m","concurrency":99}');
+    expect(settings).toEqual({ ...DEFAULT_SETTINGS, model: "m" });
+    expect(warnings).toEqual([
+      `concurrency is out of range, using ${DEFAULT_SETTINGS.concurrency}`,
+    ]);
+  });
+
+  it("warns and uses defaults for text that is not JSON", () => {
+    const { settings, warnings } = decodeSettings("{ not json");
+    expect(settings).toEqual(DEFAULT_SETTINGS);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^settings file is not valid JSON: /);
+  });
+
+  it("warns and uses defaults for JSON that is not an object", () => {
+    for (const text of ["42", "null", "[1]", '"x"']) {
+      expect(decodeSettings(text)).toEqual({
+        settings: DEFAULT_SETTINGS,
+        warnings: ["settings file is not an object"],
+      });
+    }
+  });
+
   it("keeps every good field and drops only the bad one", () => {
     const { settings, warnings } = decodeSettings({
       model: "claude-opus-5",
