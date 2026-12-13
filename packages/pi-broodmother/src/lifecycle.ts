@@ -1,5 +1,5 @@
 import type { AgentSession, AgentSessionEvent } from "@earendil-works/pi-coding-agent";
-import { Effect, Predicate, Ref, Schema } from "effect";
+import { Effect, Predicate, Schema } from "effect";
 
 import {
   createChildSession,
@@ -235,27 +235,23 @@ const runAcquiredChild = Effect.fn("Lifecycle.runAcquired")(function* (
   const start = session.messages.length;
   const maxTurns = Math.max(1, Math.trunc(options.maxTurns));
   const graceTurns = Math.max(1, Math.trunc(options.graceTurns ?? GRACE_TURNS));
-  const turnsRef = yield* Ref.make(0);
-  const wrapRequestedRef = yield* Ref.make(false);
-  const abortedAfterGraceRef = yield* Ref.make(false);
-  const stoppedByUserRef = yield* Ref.make(options.signal?.aborted === true);
-  const progressRef = yield* Ref.make(NO_PROGRESS);
   /**
-   * The partial text of the message still streaming. Unlike the refs above,
-   * nothing observes it live: it is read exactly once, after the terminal race
-   * below settles, by the same generator that owns this scope. A value with
-   * one reader after the callbacks stop never crosses a fiber boundary, so a
-   * plain closure is the whole cost: one string append per delta, no runSync
-   * fiber setup per token.
+   * Run state below is written by the synchronous session.subscribe callback
+   * and the abort listener, and read again only after the terminal race below
+   * settles, by the same generator that owns this scope. Progress also reaches
+   * observers through options.onProgress. A value with one reader after the
+   * callbacks stop never crosses a fiber boundary, so a plain closure is the
+   * whole cost: no runSync fiber setup per event or token.
    */
+  let turns = 0;
+  let wrapRequested = false;
+  let abortedAfterGrace = false;
+  let stoppedByUser = options.signal?.aborted === true;
+  let progress: TaskProgress = NO_PROGRESS;
   let streamedText = "";
 
   const report = (next: TaskProgress): void => {
-    // The subscribe callback is synchronous and outside the Effect fiber, so
-    // we update the Ref synchronously via runSync rather than closing over a
-    // mutable let. The observer still sees the same values, but the data flow
-    // is through Ref instead of variable reassignment.
-    Effect.runSync(Ref.set(progressRef, next));
+    progress = next;
     try {
       options.onProgress?.(next);
     } catch {
@@ -301,10 +297,9 @@ const runAcquiredChild = Effect.fn("Lifecycle.runAcquired")(function* (
     }
     if (event.type === "tool_execution_start") {
       touch();
-      const current = Effect.runSync(Ref.get(progressRef));
       report({
-        ...current,
-        toolCalls: current.toolCalls + 1,
+        ...progress,
+        toolCalls: progress.toolCalls + 1,
         activity: describeToolCall(event.toolName, event.args),
       });
       return;
@@ -324,13 +319,12 @@ const runAcquiredChild = Effect.fn("Lifecycle.runAcquired")(function* (
       // afterwards, so both are kept as they arrive.
       const usage = event.message.role === "assistant" ? event.message.usage : undefined;
       if (usage) {
-        const current = Effect.runSync(Ref.get(progressRef));
         const work = (usage.input ?? 0) + (usage.output ?? 0) + (usage.cacheWrite ?? 0);
         report({
-          ...current,
-          tokens: current.tokens + work,
-          billedTokens: current.billedTokens + work + (usage.cacheRead ?? 0),
-          cost: current.cost + (usage.cost?.total ?? 0),
+          ...progress,
+          tokens: progress.tokens + work,
+          billedTokens: progress.billedTokens + work + (usage.cacheRead ?? 0),
+          cost: progress.cost + (usage.cost?.total ?? 0),
         });
       }
       return;
@@ -339,17 +333,14 @@ const runAcquiredChild = Effect.fn("Lifecycle.runAcquired")(function* (
       return;
     }
 
-    Effect.runSync(Ref.update(turnsRef, (n) => n + 1));
-    const turns = Effect.runSync(Ref.get(turnsRef));
-    const wrapRequested = Effect.runSync(Ref.get(wrapRequestedRef));
-    const abortedAfterGrace = Effect.runSync(Ref.get(abortedAfterGraceRef));
+    turns += 1;
     if (!wrapRequested && turns >= maxTurns) {
-      Effect.runSync(Ref.set(wrapRequestedRef, true));
+      wrapRequested = true;
       void session.steer(WRAP_UP).catch(() => undefined);
       return;
     }
     if (wrapRequested && !abortedAfterGrace && turns >= maxTurns + graceTurns) {
-      Effect.runSync(Ref.set(abortedAfterGraceRef, true));
+      abortedAfterGrace = true;
       void session.abort().catch(() => undefined);
     }
   });
@@ -358,7 +349,7 @@ const runAcquiredChild = Effect.fn("Lifecycle.runAcquired")(function* (
   const waitForStop: Effect.Effect<"stopped"> = options.signal
     ? Effect.callback<"stopped">((resume) => {
         const stop = () => {
-          Effect.runSync(Ref.set(stoppedByUserRef, true));
+          stoppedByUser = true;
           void session.abort().catch(() => undefined);
           resume(Effect.succeed("stopped"));
         };
@@ -397,11 +388,6 @@ const runAcquiredChild = Effect.fn("Lifecycle.runAcquired")(function* (
   const final = lastAssistant(session.messages, start);
   const finalText = final ? assistantText(final) : "";
   const raw = finalText || streamedText.trim();
-
-  const turns = yield* Ref.get(turnsRef);
-  const wrapRequested = yield* Ref.get(wrapRequestedRef);
-  const abortedAfterGrace = yield* Ref.get(abortedAfterGraceRef);
-  const stoppedByUser = yield* Ref.get(stoppedByUserRef);
 
   const { outcome, error }: { outcome: ChildOutcome; error: string | undefined } = (() => {
     if (terminal.kind === "timed_out") {
