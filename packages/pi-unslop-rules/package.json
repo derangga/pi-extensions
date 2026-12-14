@@ -1,6 +1,6 @@
 {
   "name": "pi-unslop-rules",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Pi extension. Adds the pstack unslop writing rules to the system prompt as an <unslop> section every turn, so the model's prose stays free of AI tells for the whole session.",
   "type": "module",
   "license": "MIT",
