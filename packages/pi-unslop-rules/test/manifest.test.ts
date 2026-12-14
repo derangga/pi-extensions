@@ -40,7 +40,8 @@ describe("pi-unslop-rules manifest", () => {
     // A peer we do not use is a version constraint we inflict for free.
     const peers = readManifest().peerDependencies ?? {};
     expect(Object.keys(peers)).toEqual(["@earendil-works/pi-coding-agent"]);
-    expect(peers["@earendil-works/pi-coding-agent"]).toBe(">=0.80");
+    // 0.86 is the first Pi with systemPromptOptions.sections.
+    expect(peers["@earendil-works/pi-coding-agent"]).toBe(">=0.86");
   });
 
   it("points pi.extensions at a file that exists", () => {

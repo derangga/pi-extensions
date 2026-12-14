@@ -3,16 +3,18 @@
 Keeps the [Pi coding agent](https://pi.dev) writing like a person for a whole
 session, not just for the reply after you ask it to.
 
-It appends the [pstack](https://github.com/cursor/plugins/tree/main/pstack)
-unslop rules to the system prompt on every turn: 31 patterns covering AI
-vocabulary, em dash overuse, rule-of-three padding, "not just X but Y", title
-case headings, and the rest.
+It adds the [pstack](https://github.com/cursor/plugins/tree/main/pstack)
+unslop rules to the system prompt as an `<unslop>` section on every turn: 31
+patterns covering AI vocabulary, em dash overuse, rule-of-three padding, "not
+just X but Y", title case headings, and the rest.
 
 ## Installation
 
 ```sh
 pi install npm:pi-unslop-rules
 ```
+
+Requires Pi 0.86 or later, the first release with prompt sections.
 
 That is the whole setup. There is no config, no command and no toggle. Load the
 extension and it is on; disable the extension and it is off.
@@ -34,14 +36,17 @@ that apply to the reply where you remembered to ask.
 So this extension takes the one hook that runs every turn:
 
 ```ts
-pi.on("before_agent_start", (event) => ({
-  systemPrompt: `${event.systemPrompt}\n\n${UNSLOP}`,
-}));
+pi.on("before_agent_start", (event) => {
+  event.systemPromptOptions.sections.unslop = UNSLOP;
+});
 ```
 
 `before_agent_start` fires after the prompt is assembled and before the agent
 loop, so the text goes back in after compaction, after `/resume`, and after a
-fork. Roughly 1.8k tokens per turn, in the cached part of the prompt.
+fork. Pi renders the section as `<unslop>…</unslop>` next to its own. The
+handler returns no `systemPrompt`, because Pi treats a returned prompt as final
+and stops rendering sections, including those added by extensions that run
+later. Roughly 1.8k tokens per turn, in the cached part of the prompt.
 
 ## What it will not touch
 

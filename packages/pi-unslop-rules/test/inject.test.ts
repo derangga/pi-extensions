@@ -9,9 +9,10 @@ import { describe, expect, it } from "vitest";
 import unslopExtension from "../src/index.js";
 
 /**
- * The extension is four lines, so these tests guard the two things those four
- * lines can silently get wrong: swallowing part of the host's prompt, and
- * leaking Cursor skill metadata into it.
+ * The extension is three lines, so these tests guard what those lines can
+ * silently get wrong: forcing the whole prompt, which hides every section a
+ * later extension adds, clobbering sections already there, and leaking Cursor
+ * skill metadata into the prompt.
  */
 
 type BeforeAgentStart = (
@@ -42,22 +43,26 @@ function registeredHandler(): BeforeAgentStart {
   return handler;
 }
 
-async function inject(systemPrompt: string): Promise<string> {
-  const result = await registeredHandler()(
-    {
-      type: "before_agent_start",
-      prompt: "",
-      systemPrompt,
-      // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
-      systemPromptOptions: {} as BeforeAgentStartEvent["systemPromptOptions"],
-    },
+/** One event per turn, as Pi builds it: every handler sees the same options object. */
+function turnEvent(sections: Record<string, string> = {}): BeforeAgentStartEvent {
+  return {
+    type: "before_agent_start",
+    prompt: "",
+    systemPrompt: "BASE",
     // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
-    {} as ExtensionContext,
-  );
-  // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
-  const injected = (result as BeforeAgentStartEventResult | undefined)?.systemPrompt;
+    systemPromptOptions: { sections } as BeforeAgentStartEvent["systemPromptOptions"],
+  };
+}
+
+// SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
+const ctx = {} as ExtensionContext;
+
+async function inject(): Promise<string> {
+  const event = turnEvent();
+  await registeredHandler()(event, ctx);
+  const injected = event.systemPromptOptions.sections.unslop;
   if (injected === undefined) {
-    throw new Error("handler returned no systemPrompt");
+    throw new Error("handler wrote no unslop section");
   }
   return injected;
 }
@@ -70,14 +75,35 @@ describe("pi-unslop-rules injection", () => {
     expect([...handlers.keys()]).toEqual(["before_agent_start"]);
   });
 
-  it("keeps the host prompt intact and appends after a blank line", async () => {
-    const injected = await inject("BASE PROMPT");
-    expect(injected.startsWith("BASE PROMPT\n\n")).toBe(true);
-    expect(injected.length).toBeGreaterThan("BASE PROMPT\n\n".length);
+  it("returns no systemPrompt, which would stop Pi rendering every section", async () => {
+    const result = await registeredHandler()(turnEvent(), ctx);
+    expect(result?.systemPrompt).toBeUndefined();
+  });
+
+  it("leaves a later extension's section in the prompt", async () => {
+    // Pi runs handlers in load order over one options object. Before this
+    // fix, unslop's returned prompt froze it and `later` never reached the model.
+    const event = turnEvent();
+    const unslopResult = await registeredHandler()(event, ctx);
+    const later: BeforeAgentStart = (e) => {
+      e.systemPromptOptions.sections.later = "LATER RULES";
+    };
+    const laterResult = await later(event, ctx);
+    expect(unslopResult?.systemPrompt).toBeUndefined();
+    expect(laterResult?.systemPrompt).toBeUndefined();
+    expect(Object.keys(event.systemPromptOptions.sections)).toEqual(["unslop", "later"]);
+    expect(event.systemPromptOptions.sections.later).toBe("LATER RULES");
+  });
+
+  it("keeps sections an earlier extension already added", async () => {
+    const event = turnEvent({ earlier: "EARLIER RULES" });
+    await registeredHandler()(event, ctx);
+    expect(event.systemPromptOptions.sections.earlier).toBe("EARLIER RULES");
+    expect(event.systemPromptOptions.sections.unslop).toBeDefined();
   });
 
   it("carries the always-on preamble, which is the part upstream does not have", async () => {
-    const injected = await inject("BASE");
+    const injected = await inject();
     expect(injected).toContain("## Persistence");
     expect(injected).toContain("## Scope");
     expect(injected).toContain("Active every response.");
@@ -88,7 +114,7 @@ describe("pi-unslop-rules injection", () => {
     // Anchored to line starts: the provenance comment names "## Process" in
     // prose, and an unanchored search finds that instead of the heading.
     const heading = (text: string, name: string): number => text.indexOf(`\n${name}\n`);
-    const injected = await inject("BASE");
+    const injected = await inject();
     expect(heading(injected, "## Scope")).toBeGreaterThan(-1);
     expect(heading(injected, "## Scope")).toBeLessThan(heading(injected, "## Process"));
     expect(heading(injected, "## Process")).toBeLessThan(
@@ -97,7 +123,7 @@ describe("pi-unslop-rules injection", () => {
   });
 
   it("carries upstream's rules, first through last", async () => {
-    const injected = await inject("BASE");
+    const injected = await inject();
     expect(injected).toContain("1. **Puffery.**");
     expect(injected).toContain("31. **Prefer the plain word.**");
   });
@@ -105,34 +131,23 @@ describe("pi-unslop-rules injection", () => {
   it("leaks no skill frontmatter", async () => {
     // The upstream file opens with Cursor skill metadata, including
     // `disable-model-invocation`. In a system prompt that is noise at best.
-    const injected = await inject("BASE");
+    const injected = await inject();
     expect(injected).not.toContain("disable-model-invocation");
     expect(injected).not.toContain("\nname: unslop");
   });
 
   it("states where the text came from", async () => {
-    const injected = await inject("BASE");
+    const injected = await inject();
     expect(injected).toContain("github.com/cursor/plugins");
     expect(injected).toContain("Lauren Tan");
   });
 
-  it("appends the same text every turn instead of accumulating", async () => {
+  it("writes the same text every turn instead of accumulating", async () => {
     const handler = registeredHandler();
-    const event = {
-      type: "before_agent_start",
-      prompt: "",
-      systemPrompt: "BASE",
-      // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
-      systemPromptOptions: {} as BeforeAgentStartEvent["systemPromptOptions"],
-    } as const;
-    // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
-    const first = await handler(event, {} as ExtensionContext);
-    // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
-    const second = await handler(event, {} as ExtensionContext);
-    // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
-    expect((second as BeforeAgentStartEventResult).systemPrompt).toBe(
-      // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
-      (first as BeforeAgentStartEventResult).systemPrompt,
-    );
+    const event = turnEvent();
+    await handler(event, ctx);
+    const first = event.systemPromptOptions.sections.unslop;
+    await handler(event, ctx);
+    expect(event.systemPromptOptions.sections.unslop).toBe(first);
   });
 });
