@@ -42,6 +42,7 @@
     "curly": ["error", "all"],
     "eqeqeq": "error",
     "no-console": "warn",
+    "no-nested-ternary": "error",
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
     "typescript/consistent-type-imports": "error",

@@ -487,13 +487,23 @@ export function callLines(args: unknown, theme: Theme, expanded = false): string
 
 // --- the result --------------------------------------------------------------
 
+function runState(run: RunView): string {
+  if (run.cancelled) {
+    return "cancelled";
+  }
+  if (run.finished) {
+    return "settled";
+  }
+  return "running";
+}
+
 function summaryLine(run: RunView, theme: Theme): string {
   const done = run.tasks.filter(isDone).length;
   const failed = run.tasks.filter(
     (task) =>
       task.status === "skipped" || (task.outcome !== undefined && task.outcome !== "completed"),
   ).length;
-  const state = run.cancelled ? "cancelled" : run.finished ? "settled" : "running";
+  const state = runState(run);
   const usage = aggregateUsage(run.tasks);
   const cost = formatCost(usage.cost);
   const tail = theme.fg(

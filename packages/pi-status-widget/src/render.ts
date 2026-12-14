@@ -148,7 +148,7 @@ function extensionStatusLine(
   // Other extensions' text, which is the argument for leaving it on Pi's theme.
   // Overruled deliberately: while a scheme is active the whole footer is that
   // scheme, and half a footer in each palette is worse than either.
-  const dim = scheme ? scheme.dim : hasThemeColor(options.theme, "dim") ? "pi:dim" : "brightBlack";
+  const dim = scheme?.dim ?? (hasThemeColor(options.theme, "dim") ? "pi:dim" : "brightBlack");
   const painted = applyColors(
     values.join(" "),
     dim,

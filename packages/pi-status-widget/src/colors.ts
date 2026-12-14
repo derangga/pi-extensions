@@ -267,14 +267,20 @@ export function nearestAnsi(rgb: Rgb): BasicColor {
   }
 
   const delta = max - min;
-  const turns =
-    max === red
-      ? ((green - blue) / delta + 6) % 6
-      : max === green
-        ? (blue - red) / delta + 2
-        : (red - green) / delta + 4;
+  const turns = hueTurns(red, green, blue, max, delta);
   const [dim, bright] = HUE_SECTORS[Math.round(turns) % 6]!;
   return value < BRIGHT_VALUE ? dim : bright;
+}
+
+/** Position on the six-sector hue wheel, from 0 up to but excluding 6. */
+function hueTurns(red: number, green: number, blue: number, max: number, delta: number): number {
+  if (max === red) {
+    return ((green - blue) / delta + 6) % 6;
+  }
+  if (max === green) {
+    return (blue - red) / delta + 2;
+  }
+  return (red - green) / delta + 4;
 }
 
 /**
