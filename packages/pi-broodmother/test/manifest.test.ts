@@ -97,10 +97,10 @@ describe("pi-broodmother manifest", () => {
     expect(files).not.toContain("test/");
   });
 
-  it("is public, MIT, and starts at 0.3.2", () => {
+  it("is public, MIT, and starts at 0.3.3", () => {
     const manifest = readManifest();
     expect(manifest.name).toBe("pi-broodmother");
-    expect(manifest.version).toBe("0.3.2");
+    expect(manifest.version).toBe("0.3.3");
     expect(manifest.license).toBe("MIT");
     expect(manifest.publishConfig?.access).toBe("public");
   });
