@@ -46,7 +46,10 @@ describe("the row counts the chrome assumes", () => {
  * dialog silently mis-sizes its scroll window and tabs start jumping.
  */
 describe("footerRowCount matches the rows actually emitted", () => {
-  function renderedFooterRows(rows: { render(width: number): string[] }[], width = 80): number {
+  function renderedFooterRows(
+    rows: { render(width: number): readonly string[] }[],
+    width = 80,
+  ): number {
     return rows.reduce((total, row) => total + row.render(width).length, 0);
   }
 

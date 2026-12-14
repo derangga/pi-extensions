@@ -15,9 +15,13 @@ import {
 } from "./settings.js";
 import { supportedThinkingLevels, type PiModel } from "./thinking.js";
 
-/** What Pi's SettingsList puts in its footer, and what this panel puts there. */
-export const CANCEL_HINT = "Esc to cancel";
-export const DISMISS_HINT = "Esc to dismiss";
+/**
+ * What Pi's SettingsList puts after the keys in its footer, and what this panel
+ * puts there. The keys in front of it come from the user's keybindings, so
+ * "Esc" on Pi before 1.x and "escape/ctrl+c" after; only this tail is stable.
+ */
+export const CANCEL_HINT = " to cancel";
+export const DISMISS_HINT = " to dismiss";
 
 /**
  * Corrects the footer. Every row here commits as it changes, so Esc closes the

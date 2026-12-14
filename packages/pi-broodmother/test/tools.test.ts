@@ -1,4 +1,4 @@
-import type { ExtensionContext, Theme, ToolDefinition } from "@earendil-works/pi-coding-agent";
+import type { ExtensionToolContext, Theme, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 
 import type { ParentTraffic } from "../src/intercom.js";
@@ -98,7 +98,7 @@ async function callRaw(definition: ToolDefinition, params: ToolCallParams) {
     undefined,
     undefined,
     // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
-    {} as ExtensionContext,
+    {} as ExtensionToolContext,
   );
 }
 
@@ -110,7 +110,7 @@ async function call(definition: ToolDefinition, params: ToolCallParams): Promise
     undefined,
     undefined,
     // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
-    {} as ExtensionContext,
+    {} as ExtensionToolContext,
   );
   const first = result.content[0];
   return first?.type === "text" ? first.text : "";

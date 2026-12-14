@@ -82,17 +82,17 @@ const OVERFLOW_DOWN = "↓";
 const OVERFLOW_BOTH = "↕";
 
 /** Everything fits: pad after the footer so every tab occupies the same height. */
-function renderFitsTerminal(natural: string[], spacerRows: number): string[] {
+function renderFitsTerminal(natural: readonly string[], spacerRows: number): readonly string[] {
   return spacerRows > 0 ? [...natural, ...Array<string>(spacerRows).fill("")] : natural;
 }
 
 /** No room for any middle content — show the chrome alone, hard-clamped to the terminal. */
 function renderChromeOnly(
-  natural: string[],
+  natural: readonly string[],
   topFixed: number,
   bottomFixed: number,
   termRows: number,
-): string[] {
+): readonly string[] {
   const chromeOnly = [
     ...natural.slice(0, topFixed),
     ...natural.slice(natural.length - bottomFixed),
@@ -240,7 +240,7 @@ export class DialogView implements StatefulView<DialogProps> {
   // the full set of renderables.
   invalidate(): void {}
 
-  render(width: number): string[] {
+  render(width: number): readonly string[] {
     // First, before any child renders or is measured: the whole frame decides
     // against one terminal size.
     this.config.beginFrame();

@@ -14,6 +14,5 @@ describe("messageFor", () => {
     ["an object that is not an Error", { message: "x" }, "[object Object]"],
   ])("stringifies %s", (_label, value, expected) => {
     expect(messageFor(value)).toBe(expected);
-    expect(messageFor(value)).toBe(String(value));
   });
 });

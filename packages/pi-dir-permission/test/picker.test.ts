@@ -29,6 +29,10 @@ describe("moveCaretToEnd", () => {
     const input = new Input();
     input.focused = true;
     input.setValue(`..${sep}`);
+    // Pi 1.10 already leaves the caret at the end after setValue; older Pi
+    // leaves it at the front. Start from the front on both so the test
+    // proves the helper rather than the Pi version.
+    input.handleInput("\u0001");
     const before = caretColumn(input);
     moveCaretToEnd(input);
     expect(caretColumn(input)).toBeGreaterThan(before);

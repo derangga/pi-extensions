@@ -276,7 +276,11 @@ describe("dialog overflow — notes on the submit tab", () => {
     return makeQuestionnaireState({ currentTab: 2, answers: SUBMIT_ANSWERS, ...over });
   }
 
-  function renderSubmit(state: DialogState, over: MakeConfigOverrides = {}, width = 80): string[] {
+  function renderSubmit(
+    state: DialogState,
+    over: MakeConfigOverrides = {},
+    width = 80,
+  ): readonly string[] {
     return renderDialog(
       {
         state,

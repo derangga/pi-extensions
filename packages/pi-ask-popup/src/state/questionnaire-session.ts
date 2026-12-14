@@ -66,7 +66,7 @@ function renderFailureScreen(width: number, thrown: unknown): string[] {
 }
 
 export interface QuestionnaireSessionComponent {
-  render(width: number): string[];
+  render(width: number): readonly string[];
   invalidate(): void;
   handleInput(data: string): void;
 }

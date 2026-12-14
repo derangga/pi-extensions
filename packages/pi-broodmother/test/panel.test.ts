@@ -220,8 +220,10 @@ describe("withDismissHint", () => {
   // Pi's SettingsList hardcodes its footer and routes it through theme.hint,
   // so these are the exact strings it sends. If upstream stops sending the
   // first one, the panel keeps working and shows Pi's own wording.
-  const FOOTER = "  Enter/Space to change · Esc to cancel";
-  const SEARCH_FOOTER = "  Type to search · Enter/Space to change · Esc to cancel";
+  const FOOTER = "  enter/space to change · escape/ctrl+c to cancel";
+  const SEARCH_FOOTER = "  Type to search · enter/space to change · escape/ctrl+c to cancel";
+  // What Pi sent before it printed the user's keybindings.
+  const LEGACY_FOOTER = "  Enter/Space to change · Esc to cancel";
   // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.
   const rawBase: unknown = { hint: (text: string) => `[${text}]` };
   const base = rawBase as Parameters<typeof withDismissHint>[0];
@@ -235,11 +237,19 @@ describe("withDismissHint", () => {
   };
 
   it("corrects the footer", () => {
-    expect(withDismissHint(base).hint(FOOTER)).toBe("[  Enter/Space to change · Esc to dismiss]");
+    expect(withDismissHint(base).hint(FOOTER)).toBe(
+      "[  enter/space to change · escape/ctrl+c to dismiss]",
+    );
+  });
+
+  it("corrects the footer older Pi versions send", () => {
+    expect(withDismissHint(base).hint(LEGACY_FOOTER)).toBe(
+      "[  Enter/Space to change · Esc to dismiss]",
+    );
   });
 
   it("corrects the searchable footer too", () => {
-    expect(withDismissHint(base).hint(SEARCH_FOOTER)).toContain("Esc to dismiss");
+    expect(withDismissHint(base).hint(SEARCH_FOOTER)).toContain("ctrl+c to dismiss");
   });
 
   it("leaves the phrase out of every other hint Pi sends", () => {
@@ -255,7 +265,7 @@ describe("withDismissHint", () => {
   });
 
   it("passes an upstream rewording straight through", () => {
-    const reworded = "  Enter/Space to change · Esc to close";
+    const reworded = "  enter/space to change · escape/ctrl+c to close";
     expect(withDismissHint(base).hint(reworded)).toBe(`[${reworded}]`);
   });
 
@@ -279,11 +289,11 @@ describe("withDismissHint", () => {
     // as a failure rather than as "cancel" still sitting on screen.
     const items = buildSettingItems(settings(), AVAILABLE, OPUS);
     const list = new SettingsList(items, items.length, withDismissHint(plain), noop, noop);
-    const footer = list.render(80).find((line) => line.includes("Enter/Space"));
+    const footer = list.render(80).find((line) => line.includes("to change"));
 
     expect(footer).toBeDefined();
-    expect(footer).toContain("Esc to dismiss");
-    expect(footer).not.toContain("Esc to cancel");
+    expect(footer).toContain("to dismiss");
+    expect(footer).not.toContain("to cancel");
   });
 
   it("is the only thing standing between the panel and Pi's wording", () => {
@@ -291,9 +301,9 @@ describe("withDismissHint", () => {
     // the test above meaningful rather than a tautology.
     const items = buildSettingItems(settings(), AVAILABLE, OPUS);
     const list = new SettingsList(items, items.length, plain, noop, noop);
-    const footer = list.render(80).find((line) => line.includes("Enter/Space"));
+    const footer = list.render(80).find((line) => line.includes("to change"));
 
-    expect(footer).toContain("Esc to cancel");
+    expect(footer).toContain("to cancel");
   });
 
   it("matches the phrase Pi actually ships", () => {

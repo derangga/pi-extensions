@@ -187,7 +187,7 @@ export function makeDialog(parts: DialogParts): DialogView {
   return new DialogView(parts.config, parts.initialProps);
 }
 
-export function renderDialog(over: MakeConfigOverrides = {}, width = 80): string[] {
+export function renderDialog(over: MakeConfigOverrides = {}, width = 80): readonly string[] {
   return makeDialog(makeConfig(over)).render(width);
 }
 

@@ -47,6 +47,7 @@ function registeredHandler(): BeforeAgentStart {
 function turnEvent(sections: Record<string, string> = {}): BeforeAgentStartEvent {
   return {
     type: "before_agent_start",
+    messageType: "user",
     prompt: "",
     systemPrompt: "BASE",
     // SAFETY: safe cast — value is validated at boundary or test fixture with known shape.

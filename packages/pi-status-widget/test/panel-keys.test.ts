@@ -351,7 +351,7 @@ describe.skipIf(themeDistMissing)("the /statusbar panel", () => {
     // look like a stray line of output rather than part of the same footnote.
     const panel = await openPanel();
     const lines = panel.lines().map((line) => stripAnsi(line).trimEnd());
-    const hint = lines.findIndex((line) => line.includes("Enter/Space to change"));
+    const hint = lines.findIndex((line) => line.includes("to change"));
 
     expect(hint).toBeGreaterThan(-1);
     expect(lines[hint + 1]).toBe(`  ${PANEL_HINT}`);
@@ -362,7 +362,7 @@ describe.skipIf(themeDistMissing)("the /statusbar panel", () => {
     // block can be checked for arrows, not the whole panel.
     const panel = await openPanel();
     const lines = panel.lines().map((line) => stripAnsi(line));
-    const hint = lines.findIndex((line) => line.includes("Enter/Space to change"));
+    const hint = lines.findIndex((line) => line.includes("to change"));
 
     expect(PANEL_HINT).not.toMatch(/[\u2190\u2192]/);
     for (const line of lines.slice(hint)) {
