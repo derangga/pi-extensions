@@ -31,7 +31,7 @@
     "effect": "4.2.1",
     "oxfmt": "0.70.0",
     "oxlint": "1.83.0",
-    "oxlint-tsgolint": "7.0.2001",
+    "oxlint-tsgolint": "7.0.2009",
     "typebox": "1.3.34",
     "typescript": "7.0.2",
     "vitest": "5.0.2"
